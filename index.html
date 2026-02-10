@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Slots</title>
+    <style>
+        body {
+            background-color: #0a0a1e;
+            color: white;
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .header {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background-color: #1e1e3a;
+            padding: 10px 20px;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            box-shadow: 0 0 12px rgba(0, 80, 200, 0.3);
+        }
+        .header img {
+            width: 28px;
+            height: 28px;
+            margin-right: 10px;
+        }
+        .balance {
+            font-size: 22px;
+        }
+        .slot-machine {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #141432;
+            padding: 28px 36px;
+            border-radius: 24px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+            width: 380px;          /* шире, чем раньше */
+            max-width: 90vw;
+        }
+        .reels {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 32px;
+            background: linear-gradient(145deg, #1e1e3a, #2a2a4a);
+            padding: 12px;
+            border-radius: 16px;
+            border: 2px solid #2a2a50;
+            width: 100%;
+        }
+        .symbol {
+            width: 90px;
+            height: 90px;
+            background-color: #f8f8ff;
+            color: #111;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 38px;
+            border-radius: 12px;
+            box-shadow: inset 0 3px 8px rgba(0,0,0,0.25);
+            transition: transform 0.12s ease;
+        }
+        .bet-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-bottom: 28px;
+            width: 100%;
+        }
+        .bet-label {
+            margin-bottom: 10px;
+            font-size: 18px;
+            color: #ccc;
+        }
+        .bet-controls {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+            justify-content: center;
+        }
+        .bet-input {
+            width: 100px;
+            padding: 12px;
+            border-radius: 12px;
+            border: none;
+            text-align: center;
+            background-color: #222244;
+            color: white;
+            font-size: 18px;
+        }
+        .bet-button,
+        .spin-button {
+            background: #004b99;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.18s ease;
+            box-shadow: 0 4px 12px rgba(0, 75, 153, 0.25);
+            position: relative;
+            overflow: hidden;
+        }
+        .bet-button {
+            padding: 12px 22px;
+            font-size: 15px;
+        }
+        .spin-button {
+            padding: 16px 60px;
+            font-size: 19px;
+            margin-top: 8px;
+        }
+        .bet-button:hover,
+        .spin-button:hover {
+            background: #005fcc;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 95, 204, 0.5),
+                        0 0 16px rgba(0, 120, 255, 0.4);
+        }
+        .bet-button:active,
+        .spin-button:active {
+            transform: translateY(1px);
+            box-shadow: 0 2px 8px rgba(0, 75, 153, 0.4);
+        }
+        .spin-button:disabled {
+            background: #333366;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+            opacity: 0.7;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <img src="coin.png" alt="Coin">
+        <span class="balance">1000</span>
+    </div>
+
+    <div class="slot-machine">
+        <h1>SLOTS</h1>
+
+        <div class="reels" id="reels"></div>
+
+        <div class="bet-section">
+            <span class="bet-label">Ставка</span>
+            <div class="bet-controls">
+                <button class="bet-button" onclick="adjustBet(0.5)">1/2</button>
+                <input type="number" class="bet-input" id="bet" value="1" min="1">
+                <button class="bet-button" onclick="adjustBet(2)">x2</button>
+            </div>
+        </div>
+
+        <button class="spin-button" id="spin-button" onclick="spin()">СПИН</button>
+    </div>
+
+    <script>
+        let balance = 1000;
+        const symbols = ['🍒', '🍋', '🍊', '🍇', '🔔', '🍉', '7', '⭐', '💎'];
+        const spinningSymbols = ['🍒', '🍋', '🍊', '🍇', '🔔', '🍉', '⭐', '💎'];
+        const payouts = {
+            '🍒': 2, '🍋': 3, '🍊': 4, '🍇': 5,
+            '🔔': 10, '🍉': 15, '7': 50,
+            '⭐': 1, '💎': 1
+        };
+
+        const paylines = [
+            [0,1,2], [3,4,5], [6,7,8],     // горизонтали
+            [0,3,6], [1,4,7], [2,5,8],     // вертикали
+            [0,4,8], [2,4,6]               // диагонали
+        ];
+
+        const spinDuration = 1800;
+
+        function adjustBet(factor) {
+            const betInput = document.getElementById('bet');
+            let val = Math.max(1, Math.floor((betInput.value || 1) * factor));
+            betInput.value = val;
+        }
+
+        function getRandomSymbol(spinning = false) {
+            const arr = spinning ? spinningSymbols : symbols;
+            return arr[Math.floor(Math.random() * arr.length)];
+        }
+
+        function updateBalance() {
+            document.querySelector('.balance').textContent = balance;
+        }
+
+        function createGrid() {
+            const container = document.getElementById('reels');
+            container.innerHTML = '';
+            for (let i = 0; i < 9; i++) {
+                const sym = document.createElement('div');
+                sym.className = 'symbol';
+                sym.textContent = '?';
+                container.appendChild(sym);
+            }
+        }
+
+        function setSymbols(grid) {
+            const els = document.querySelectorAll('.symbol');
+            els.forEach((el, i) => el.textContent = grid[i]);
+        }
+
+        function shuffleAnimation(callback) {
+            const symbols = document.querySelectorAll('.symbol');
+            let count = 0;
+            const max = 22; // ~1.8 сек
+
+            const interval = setInterval(() => {
+                symbols.forEach(el => {
+                    el.textContent = getRandomSymbol(true);
+                });
+                count++;
+                if (count >= max) {
+                    clearInterval(interval);
+                    callback();
+                }
+            }, 80);
+        }
+
+        function spin() {
+            const betEl = document.getElementById('bet');
+            const bet = parseInt(betEl.value) || 1;
+
+            if (bet > balance || bet < 1) {
+                alert('Неверная ставка!');
+                return;
+            }
+
+            balance -= bet;
+            updateBalance();
+
+            const spinBtn = document.getElementById('spin-button');
+            spinBtn.disabled = true;
+
+            // финальная сетка
+            const finalGrid = Array(9).fill().map(() => getRandomSymbol());
+
+            shuffleAnimation(() => {
+                setSymbols(finalGrid);
+
+                let win = 0;
+                for (let line of paylines) {
+                    const a = finalGrid[line[0]];
+                    const b = finalGrid[line[1]];
+                    const c = finalGrid[line[2]];
+                    if (a === b && b === c) {
+                        win += bet * (payouts[a] || 0);
+                    }
+                }
+
+                balance += win;
+                updateBalance();
+                spinBtn.disabled = false;
+            });
+        }
+
+        // старт
+        createGrid();
+        updateBalance();
+    </script>
+</body>
+</html>
